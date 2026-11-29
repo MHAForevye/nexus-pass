@@ -14,15 +14,15 @@
   function shop() {
     var S = K.S(), h = '<div class="section-head"><h2>Kristal ile abonelikler</h2><a class="text-link" href="#acct">Hesap' + IC.chevR + '</a></div><p class="mut lead">Bakiyen: <b>' + kc(S.bal) + '</b>' + (K.offline() ? '. Sunucuya bağlanılamadı, son bilinen değer gösteriliyor.' : '') + '</p>';
     var md = K.mantarCfg().days;
-    h += '<h3 class="grp">Mantar Pano</h3>' + (K.mantarCfg().tiers.map(function (t) { return item('k/mantar/' + t.id, IC.board, t.name, md + ' gün · kod ile', kc(t.cost), S.bal < t.cost); }).join('') || '<div class="empty">Paket yok.</div>');
+    h += '<h3 class="grp">Mantar Pano</h3>' + (K.mantarCfg().tiers.map(function (t) { return item('k/mantar/' + t.id, IC.board, t.name, md + ' gün · ID hesabına tanımlanır', kc(t.cost), S.bal < t.cost); }).join('') || '<div class="empty">Paket yok.</div>');
     h += '<h3 class="grp">Zamanlayıcı</h3>' + (K.zamanCfg().plans.map(function (p) {
       var t = K.zTier(p.tier), pct = p.days === 7 ? K.zSave(p.tier) : 0;
-      return item('k/zaman/' + p.tier + '-' + p.days, IC.timer, (t ? t.name : p.tier) + ' · ' + p.days + ' gün', pct > 0 ? '%' + pct + ' tasarruf · kod ile' : 'kod ile', kc(p.cost), S.bal < p.cost);
+      return item('k/zaman/' + p.tier + '-' + p.days, IC.timer, (t ? t.name : p.tier) + ' · ' + p.days + ' gün', pct > 0 ? '%' + pct + ' tasarruf · ID hesabına' : 'ID hesabına tanımlanır', kc(p.cost), S.bal < p.cost);
     }).join('') || '<div class="empty">Paket yok.</div>');
     var rc = K.retroCfg();
     h += '<h3 class="grp">Retro Camera</h3>' + (rc.plans.map(function (p) {
       var t = K.rTier(p.tier), pct = p.days === 7 ? K.rSave(p.tier) : 0;
-      return item('k/retro/' + p.tier + '-' + p.days, IC.camera, (t ? t.name : p.tier) + ' · ' + p.days + ' gün', pct > 0 ? '%' + pct + ' tasarruf · kod ile' : 'kod ile', kc(p.cost), S.bal < p.cost);
+      return item('k/retro/' + p.tier + '-' + p.days, IC.camera, (t ? t.name : p.tier) + ' · ' + p.days + ' gün', pct > 0 ? '%' + pct + ' tasarruf · ID hesabına' : 'ID hesabına tanımlanır', kc(p.cost), S.bal < p.cost);
     }).join('') || '<div class="empty">Paket yok.</div>');
     h += '<h3 class="grp">' + esc(K.app) + '</h3>' + K.cfg().packs.map(function (pk, i) { return item('k/pack/' + i, IC.star, pk.name, 'aktivasyon hakkı · mail ile teslim', kc(pk.cost), S.bal < pk.cost); }).join('');
     return h;
@@ -70,12 +70,12 @@
     if (kind === 'zaman') {
       var m = /^(plus|premium)-(\d+)$/.exec(id || ''), p = m && K.zPlanOf(m[1], +m[2]); if (!p) return back + '<div class="empty">Paket bulunamadı.</div>';
       var tr = K.zTier(p.tier), d3 = K.zPlanOf(p.tier, 3), pct = K.zSave(p.tier), ex = p.days === 7 && d3 && pct > 0 ? ' 3 günlük paketin günlük fiyatıyla 7 gün ' + Math.round(d3.cost * 7 / 3) + ' kristal tutardı; bu pakette günlük maliyet %' + pct + ' daha düşük.' : '';
-      return back + '<h1>' + esc(tr ? tr.name : 'Zamanlayıcı') + ' · ' + p.days + ' gün</h1><div class="card"><p>' + p.days + ' günlük ' + esc(tr ? tr.short : '') + ' erişimi. Alınca sana bir kod verilir; kodu Zamanlayıcı uygulamasında gir, süre ilk kullandığın anda başlar. Kod en fazla 2 cihazda kullanılır.' + esc(ex) + '</p>' + tbl(p.cost, S.bal) + need(p.cost) + '</div>' + buyBtn('zaman', id, p.cost, '');
+      return back + '<h1>' + esc(tr ? tr.name : 'Zamanlayıcı') + ' · ' + p.days + ' gün</h1><div class="card"><p>' + p.days + ' günlük ' + esc(tr ? tr.short : '') + ' erişimi. Satın aldığında üyelik FOREVYE ID hesabına otomatik tanımlanır. Başka cihazda veya ID kullanmayan bir kişide kullanmak için istediğin zaman paylaşım kodu oluşturabilirsin.' + esc(ex) + '</p>' + tbl(p.cost, S.bal) + need(p.cost) + '</div>' + buyBtn('zaman', id, p.cost, '');
     }
     if (kind === 'retro') {
       var rm = /^(premium)-(\d+)$/.exec(id || ''), rp = rm && K.rPlanOf(rm[1], +rm[2]); if (!rp) return back + '<div class="empty">Paket bulunamadı.</div>';
       var rt = K.rTier(rp.tier), r3 = K.rPlanOf(rp.tier, 3), rpct = K.rSave(rp.tier), rex = rp.days === 7 && r3 && rpct > 0 ? ' 3 günlük paketin günlük fiyatıyla 7 gün ' + Math.round(r3.cost * 7 / 3) + ' kristal tutardı; bu pakette günlük maliyet %' + rpct + ' daha düşük.' : '';
-      return back + '<h1>' + esc(rt ? rt.name : 'Retro Camera') + ' · ' + rp.days + ' gün</h1><div class="card"><p>' + rp.days + ' günlük Premium erişimi: 2 GB arşiv, sınırsız albüm ve albüm kapağı, film şeridi / siyah pasparto / tarih damgası çerçeveleri, PDF fotokitap. Alınca sana bir kod verilir; kodu Retro Camera’da gir, süre ilk kullandığın anda başlar. Kod en fazla 2 cihazda kullanılır. Süre bitince fotoğrafların silinmez, yalnızca Premium özellikler kapanır.' + esc(rex) + '</p>' + tbl(rp.cost, S.bal) + need(rp.cost) + '</div>' + buyBtn('retro', id, rp.cost, '');
+      return back + '<h1>' + esc(rt ? rt.name : 'Retro Camera') + ' · ' + rp.days + ' gün</h1><div class="card"><p>' + rp.days + ' günlük Premium erişimi: 2 GB arşiv, sınırsız albüm ve albüm kapağı, film şeridi / siyah pasparto / tarih damgası çerçeveleri, PDF fotokitap. Satın aldığında üyelik FOREVYE ID hesabına otomatik tanımlanır. Süre bitince fotoğrafların silinmez, yalnızca Premium özellikler kapanır.' + esc(rex) + '</p>' + tbl(rp.cost, S.bal) + need(rp.cost) + '</div>' + buyBtn('retro', id, rp.cost, '');
     }
     if (kind === 'pack') {
       var pk = K.cfg().packs[+id]; if (!pk) return back + '<div class="empty">Paket bulunamadı.</div>';
@@ -91,11 +91,20 @@
     var code = K.fmtCode(p.c);
     return '<div class="result ok">' + IC.check + '</div><h1>Kodun hazır</h1><div class="card"><b>' + esc(name) + '</b><div class="code">' + esc(code) + '</div><p class="mut">' + (openLink(kind, p.c, '') ? 'Aşağıdaki düğme uygulamayı açar ve kodu kendiliğinden girer. ' : '') + 'Elle girmek istersen kodu şuraya yapıştır: ' + esc(where) + '. ' + esc(p.days) + ' günlük süre, kodu ilk kullandığın anda başlar. Kod “Üyeliklerim” sayfasında da durur.</p>' + (openLink(kind, p.c, 'btn primary') ? openLink(kind, p.c, 'btn primary').trim() + '<button class="btn" data-act="copy" data-v="' + esc(code) + '">Kodu kopyala</button>' : '<button class="btn primary" data-act="copy" data-v="' + esc(code) + '">Kodu kopyala</button>') + '</div><a class="btn" href="#mine">Üyeliklerime git</a>';
   }
+  function idemKey() { return (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(36).slice(2)).replace(/-/g, ''); }
+  function subscriptionResult(name, productId) {
+    return '<div class="result ok">' + IC.check + '</div><h1>Üyeliğin tanımlandı</h1><div class="card"><b>' + esc(name) + '</b><p class="mut">Abonelik FOREVYE ID hesabına kaydedildi. Mantar Pano ve Zamanlayıcı gibi mevcut uygulamalarda etkinleştirmek için paylaşım kodunu oluşturup ilgili uygulamada kullanabilirsin. Başka cihaza veya birine vermek için kodu istediğin zaman yeniden görüntüleyebilirsin.</p><button class="btn primary" data-act="share-code" data-product="' + esc(productId) + '">Paylaşım kodu oluştur</button></div><a class="btn" href="#mine">Üyeliklerime git</a>';
+  }
   function buy(kind, id, btn) {
+    if (!K.idLogged()) {
+      K.toast('Aboneliğin doğru FOREVYE ID hesabına tanımlanması için önce ID ile giriş yap.');
+      K.idLogin().catch(function (e) { K.toast(e.message); });
+      return;
+    }
     var S = K.S(), label, run, show;
-    if (kind === 'mantar') { var t = K.mTier(id); if (!t) return; label = t.name + ' (' + K.mantarCfg().days + ' gün) için ' + t.cost + ' kristal'; run = function () { return K.buyMantar(t.id); }; show = function (d) { return d.pass ? codeResult('mantar', d.pass, t.name, 'Mantar Pano’da Premium kodu alanı') : ''; }; }
-    else if (kind === 'retro') { var rm = /^(premium)-(\d+)$/.exec(id), rp = rm && K.rPlanOf(rm[1], +rm[2]); if (!rp) return; var rt = K.rTier(rp.tier); label = (rt ? rt.name : 'Retro Camera') + ' ' + rp.days + ' gün için ' + rp.cost + ' kristal'; run = function () { return K.buyRetro(rp.tier, rp.days); }; show = function (d) { return d.rpass ? codeResult('retro', d.rpass, (rt ? rt.name : 'Retro Camera'), 'Retro Camera’nın Premium sayfasındaki kod alanı') : ''; }; }
-    else if (kind === 'zaman') { var m = /^(plus|premium)-(\d+)$/.exec(id), p = m && K.zPlanOf(m[1], +m[2]); if (!p) return; var tr = K.zTier(p.tier); label = (tr ? tr.name : 'Zamanlayıcı') + ' ' + p.days + ' gün için ' + p.cost + ' kristal'; run = function () { return K.buyZaman(p.tier, p.days); }; show = function (d) { return d.zpass ? codeResult('zaman', d.zpass, (tr ? tr.name : 'Zamanlayıcı'), 'Zamanlayıcı uygulamasındaki kod alanı') : ''; }; }
+    if (kind === 'mantar') { var t = K.mTier(id); if (!t) return; label = t.name + ' (' + K.mantarCfg().days + ' gün) için ' + t.cost + ' kristal'; var productId = 'mantar-' + t.id; run = function () { return K.buySubscription(productId, 1, idemKey()); }; show = function () { return subscriptionResult(t.name, productId); }; }
+    else if (kind === 'retro') { var rm = /^(premium)-(\d+)$/.exec(id), rp = rm && K.rPlanOf(rm[1], +rm[2]); if (!rp) return; var rt = K.rTier(rp.tier); label = (rt ? rt.name : 'Retro Camera') + ' ' + rp.days + ' gün için ' + rp.cost + ' kristal'; var productId = 'retro-' + rp.tier + '-' + rp.days; run = function () { return K.buySubscription(productId, 1, idemKey()); }; show = function () { return subscriptionResult((rt ? rt.name : 'Retro Camera'), productId); }; }
+    else if (kind === 'zaman') { var m = /^(plus|premium)-(\d+)$/.exec(id), p = m && K.zPlanOf(m[1], +m[2]); if (!p) return; var tr = K.zTier(p.tier); label = (tr ? tr.name : 'Zamanlayıcı') + ' ' + p.days + ' gün için ' + p.cost + ' kristal'; var productId = 'timer-' + p.tier + '-' + p.days; run = function () { return K.buySubscription(productId, 1, idemKey()); }; show = function () { return subscriptionResult((tr ? tr.name : 'Zamanlayıcı') + ' · ' + p.days + ' gün', productId); }; }
     else { var pk = K.cfg().packs[+id]; if (!pk) return; var cam = ($('#camId') ? $('#camId').value : '').trim(); camDraft = cam;
       if (cam.length < 3) { if ($('#camId')) $('#camId').focus(); return K.toast('Önce ' + K.app + ' ID’ni yaz.'); }
       label = pk.name + ' için ' + pk.cost + ' kristal'; run = function () { return K.buyPack(+id, cam); };
@@ -112,6 +121,9 @@
     var S = K.S(), h = '<a href="#home" class="back">' + IC.chevL + 'Genel bakış</a><h1>Kristal hesabım</h1><div class="card"><div class="row"><div><div class="mut">Kristal bakiyen</div><div class="big">' + kc(S.bal) + '</div></div><div style="text-align:right"><div class="mut">Site ID’n</div><div class="big">' + esc(S.id) + '</div><button class="btn sm" data-act="copy" data-v="' + esc(S.id) + '">Kopyala</button></div></div>' +
       '<p class="mut">' + (K.offline() ? 'Sunucuya bağlanılamadı, son bilinen bakiye gösteriliyor. ' : '') + (S.last && S.last === K.today() ? 'Bugünkü giriş ödülün alındı. ' : '') + 'Toplam giriş günü: ' + esc(S.days) + '. Günlük ödül, Mağaza’yı ya da hava uygulamasını günde bir kez açınca verilir (iki yerde aynı hesap).</p></div>';
     if (K.oldCreds()) h += '<div class="card"><button class="btn" data-act="restoreold">Önceki hesabımı geri yükle</button><p class="mut">Bu cihazda daha önce başka bir hesap kullanılmıştı; geri yüklersen onun bakiyesi geri gelir.</p></div>';
+    h += '<h2>FOREVYE ID ve banka kristalleri</h2><div class="card">' + (K.idLogged()
+      ? '<p class="mut">Kristal hesabın FOREVYE ID kimliğine bağlı. Başka cihazda Nexus Pass açtığında aynı ID ile giriş yapman yeterli.</p><button class="btn" data-act="bank-state">Banka kristal bakiyesini getir</button><div id="bankStatus" class="mut" aria-live="polite"></div><label class="lbl" for="bankTransferAmount">Bankaya aktarılacak kristal</label><input class="inp" id="bankTransferAmount" inputmode="numeric" pattern="[0-9]*" min="1" step="1" placeholder="Tam sayı kristal"><button class="btn primary" data-act="bank-transfer">Bankaya aktar</button><p class="mut">Aktarım Mikro-Klima kristal cüzdanından FOREVYE NEXUS banka kristal cüzdanına yapılır. Tekrar denemelerde çift bakiye oluşmaz. İlk aktarım için bankada da aynı doğrulanmış FOREVYE ID ile hesap açılmış olmalı.</p><a class="btn sm" href="' + esc((window.NEXUS_PASS_CONFIG || {}).NEXUS_URL || 'https://forevye-nexus.forevyenexus.workers.dev/') + '" target="_blank" rel="noopener">FOREVYE Banka hesabını aç ' + IC.ext + '</a>'
+      : '<p class="mut">Kristal bakiyenin tüm cihazlarda aynı ID altında tanınması ve bankaya aktarılabilmesi için FOREVYE ID hesabını bağla.</p><button class="btn primary" data-act="id-login">FOREVYE ID ile bağlan</button>') + '</div>';
     h += '<h2>Hesap yedeği</h2><div class="card"><p class="mut">Başka cihazda ya da tarayıcıda aynı hesabı açmak için yedeği kopyala, orada aşağıya yapıştır. Hava uygulamasının ve Mağaza’nın yedek metni de çalışır. Yedek metni hesabı açar, kimseyle paylaşma.</p><button class="btn" data-act="backcopy">Yedeği kopyala</button>' +
       '<label class="lbl" for="backIn">Yedekten yükle</label><textarea class="inp" id="backIn" rows="3" placeholder="Yedek metnini buraya yapıştır" autocomplete="off" spellcheck="false"></textarea><button class="btn" data-act="backload">Hesabı yükle</button></div>';
     if (admOpen) h += adminHtml();
@@ -157,6 +169,41 @@
     else if (a === 'backcopy') K.backupCopy();
     else if (a === 'backload') K.backupLoad($('#backIn').value).then(function (ok) { if (ok) { $('#backIn').value = ''; window.dispatchEvent(new Event('kr:refresh')); } });
     else if (a === 'restoreold') K.restoreOld();
+    else if (a === 'id-login') K.idLogin().catch(function (e) { K.toast(e.message); });
+    else if (a === 'bank-state') {
+      var bs = $('#bankStatus'); if (bs) bs.textContent = 'Banka bakiyesi sorgulanıyor…';
+      K.bankState().then(function (d) { if (bs) bs.textContent = 'FOREVYE Banka bakiyesi: ' + Number(d.bank.crystals || 0).toLocaleString('tr-TR', { maximumFractionDigits: 4 }) + ' kristal'; }, function (e) { if (bs) bs.textContent = e.message; });
+    }
+    else if (a === 'bank-transfer') {
+      var amountEl = $('#bankTransferAmount'), amount = amountEl ? String(amountEl.value || '').trim() : '';
+      if (!/^\d{1,7}$/.test(amount) || Number(amount) < 1) return K.toast('Aktarılacak miktarı tam sayı olarak yaz.');
+      var key = 'npass_bank_transfer_' + amount, idem = ''; try { idem = localStorage.getItem(key) || ''; if (!idem) { idem = idemKey(); localStorage.setItem(key, idem); } } catch (_) { idem = idemKey(); }
+      b.disabled = true; b.textContent = 'Aktarım işleniyor…';
+      K.bankTransfer(Number(amount), idem).then(function (d) {
+        try { localStorage.removeItem(key); } catch (_) {}
+        b.disabled = false; b.textContent = 'Bankaya aktar';
+        window.dispatchEvent(new Event('kr:refresh'));
+        var status = $('#bankStatus'); if (status) status.textContent = amount + ' kristal bankaya aktarıldı. Banka bakiyesi: ' + Number(d.bank && d.bank.crystals || 0).toLocaleString('tr-TR', { maximumFractionDigits: 4 });
+      }, function (e) {
+        b.disabled = false; b.textContent = 'Bankaya aktar';
+        // Kesin ret/geri ödeme alındıysa aynı idempotency anahtarı kilitli kalmasın.
+        // 503/ağ hatasında anahtar korunur; aynı ref ile güvenli biçimde tekrar denenir.
+        if (e.status && e.status >= 400 && e.status < 500 && !(e.data && e.data.pending)) {
+          try { localStorage.removeItem(key); } catch (_) {}
+        }
+        var status = $('#bankStatus'); if (status) status.textContent = e.message + (e.data && e.data.pending ? ' Aynı tutarla tekrar denersen bekleyen aktarım tamamlanır.' : (e.status === 409 ? ' Banka hesabını aynı FOREVYE ID ile oluşturup/bağladıktan sonra yeni aktarım başlatabilirsin.' : ''));
+      });
+    }
+    else if (a === 'share-code') {
+      var shareBtn = b; shareBtn.disabled = true; shareBtn.textContent = 'Kod hazırlanıyor…';
+      K.shareCode(b.dataset.product).then(function (d) {
+        var code = K.fmtCode(d.code);
+        K.copy(code, d.name + ' paylaşım kodu hazır: ' + code);
+        shareBtn.disabled = false; shareBtn.textContent = 'Paylaşım kodunu tekrar al';
+        var note = document.createElement('p'); note.className = 'mut'; note.textContent = 'Kod: ' + code + ' · ' + new Date(d.expiresAt * 1000).toLocaleDateString('tr-TR') + ' tarihine kadar geçerli. Kodu en fazla ' + d.maxDevices + ' cihaz kullanabilir.';
+        shareBtn.parentNode.appendChild(note);
+      }, function (e) { shareBtn.disabled = false; shareBtn.textContent = 'Paylaşım kodu oluştur'; K.toast(e.message); });
+    }
     else if (a === 'admclose') { admOpen = false; window.dispatchEvent(new Event('kr:refresh')); }
     else if (a === 'mmake') make('m'); else if (a === 'zmake') make('z'); else if (a === 'rmake') make('r');
     else if (a === 'mlist') list('m'); else if (a === 'zlist') list('z'); else if (a === 'rlist') list('r');

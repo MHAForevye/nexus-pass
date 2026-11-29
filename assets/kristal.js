@@ -2,8 +2,8 @@
 /* ===== Kristal istemcisi (Forevye Mağaza'dan taşındı: yalnızca abonelikler + Astrophoto Cam) =====
    Kristal ayrı sunucudadır (Cloudflare Worker + D1, hava reposundaki worker/index.js; adres: config.js › KRISTAL_API_BASE).
    Bakiye, fiyat, günlük ödül, satın alma ve kodlar sunucuda; burası yalnızca ister ve gösterir (tarayıcıdaki sayıyı değiştirmek hiçbir şeyi değiştirmez).
-   Kristal hesabı (Site ID + gizli anahtar, localStorage) Nexus Pass girişinden bağımsızdır. Kimlik başlıkla gider, çerez yok.
-   Mantar Pano (Pro / Sınırsız) ve Zamanlayıcı (Plus / Premium) kodları kristalle alınır; Astrophoto Cam paketleri mail talebiyle teslim edilir. */
+   FOREVYE ID ile girişte kristal hesabı ID'ye bir kez bağlanır; diğer cihazlarda gizli Site ID anahtarı gerekmez.
+   Abonelikler ID hesabına tanımlanır; uyumsuz uygulamalara paylaşım kodu istenince üretilir. */
 (function () {
   var P = window.NEXUS_PASS_CONFIG || {};
   var CFG = {
@@ -62,8 +62,11 @@
   function sync() {
     if (busy) return Promise.resolve();
     busy = true; lastSync = Date.now();
-    return api(creds ? '/sync' : '/init', {}).then(apply, function (e) {
-      if (e.status === 401 && creds && !reinit) {      // kimlik sunucuda yok: eskisini yedekle, yeni hesap aç
+    var req = window.NPID && NPID.isAuthenticated()
+      ? NPID.sync(S.streak)
+      : api(creds ? '/sync' : '/init', {});
+    return req.then(apply, function (e) {
+      if (!(window.NPID && NPID.isAuthenticated()) && e.status === 401 && creds && !reinit) {      // eski kimlik sunucuda yok: eskisini yedekle, yeni hesap aç
         reinit = true;
         try { localStorage.setItem(CFG.key + '_old', localStorage.getItem(CFG.key) || ''); } catch (x) {}
         creds = null; S = blank(); busy = false;
@@ -216,7 +219,9 @@
   function start() {
     loadLocal(); if (creds) markSeen(creds.id);
     emit();
-    ready = (handoff() ? Promise.resolve() : sync()); lastSync = Date.now();
+    handoff();
+    ready = (window.NPID ? NPID.init().then(function () { return sync(); }, function (e) { toast(e.message); return sync(); }) : sync());
+    lastSync = Date.now();
     addEventListener('hashchange', function () { if (/(^#|&)hesap=/.test(location.hash)) handoff(); });
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && Date.now() - lastSync > 60000) sync(); });   // gün değişiminden sonra açılırsa ödül ver
     return ready;
@@ -231,6 +236,15 @@
     passState: passState, fmtCode: fmtCode, normCode: normCode, copy: copy, toast: toast,
     oldCreds: oldCreds, restoreOld: restoreOld, backupCopy: backupCopy, backupLoad: backupLoad,
     appUrl: function (kind, code) { var u = String(({ mantar: P.MANTAR_URL, zaman: P.ZAMAN_URL, retro: P.RETRO_URL })[kind] || ''); return /^https:\/\//.test(u) && code ? u.replace(/#.*$/, '') + '#kod=' + encodeURIComponent(fmtCode(code)) : ''; },
-    isOwnerWord: isOwnerWord, admin: admin, app: CFG.app, sync: sync
+    isOwnerWord: isOwnerWord, admin: admin, app: CFG.app, sync: sync,
+    idLogged: function () { return !!(window.NPID && NPID.isAuthenticated()); },
+    idLogin: function () { return window.NPID ? NPID.login() : Promise.reject(new Error('FOREVYE ID bağlantısı yüklenemedi.')); },
+    idLogout: function () { return window.NPID ? NPID.logout() : Promise.resolve(); },
+    bankState: function () { return NPID.bankState(); },
+    bankTransfer: function (crystals, idem) { return NPID.transfer(crystals, idem); },
+    buySubscription: function (productId, periods, idem) { return NPID.purchase(productId, periods, idem); },
+    shareCode: function (productId) { return NPID.shareCode(productId); },
+    subscriptionsState: function () { return NPID.subscriptionState(); },
+    setAutoRenew: function (productId, enabled) { return NPID.autoRenew(productId, enabled); }
   };
 })();
