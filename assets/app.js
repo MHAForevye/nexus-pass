@@ -11,6 +11,8 @@ const now=()=>Date.now();
 const uid=p=>p+Array.from(crypto.getRandomValues(new Uint8Array(9)),x=>x.toString(36).padStart(2,'0')).join('').slice(0,16);
 const base=()=>CFG.API_BASE.replace(/\/+$/,'');
 let tok=store.get(TK)||null,bootErr='';
+const idMode=()=>!!(window.NPID&&NPID.isAuthenticated());
+const hasAuth=()=>!!tok||idMode();
 const boot=(async function takeTicket(){
  const m=/(?:^#|&)t=([A-Za-z0-9_-]{20,80})/.exec(location.hash);
  if(!m)return;
@@ -34,12 +36,15 @@ async function call(method,path,body){
  return j;
 }
 const API={
- products:async()=>(await call('GET','/api/pass/products')).products,
- product:async id=>(await call('GET','/api/pass/product?id='+encodeURIComponent(id))).product,
- me:()=>call('GET','/api/pass/me'),
- purchases:(page,size=5)=>call('GET','/api/pass/purchases?page='+(page||0)+'&size='+size),
- purchase:(pid,idem)=>call('POST','/api/pass/purchase',{pid,idem}),
- logout(){tok=null;store.del(TK)}
+ products:async()=>idMode()?(await NPID.passCatalog()).products:(await call('GET','/api/pass/products')).products,
+ product:async id=>idMode()?((await NPID.passCatalog()).products||[]).find(p=>p.id===id)||null:(await call('GET','/api/pass/product?id='+encodeURIComponent(id))).product,
+ me:()=>idMode()?NPID.passState():call('GET','/api/pass/me'),
+ purchases:(page,size=5)=>idMode()?NPID.passPurchases(page,size):call('GET','/api/pass/purchases?page='+(page||0)+'&size='+size),
+ purchase:(pid,idem)=>idMode()?NPID.passPurchase(pid,idem):call('POST','/api/pass/purchase',{pid,idem}),
+ shareCreate:(purchaseId,requestKey,maxUses,hours)=>NPID.passShareCreate(purchaseId,requestKey,maxUses,hours),
+ shareRedeem:code=>NPID.passShareRedeem(code),
+ shareRevoke:id=>NPID.passShareRevoke(id),
+ async logout(){if(idMode())await NPID.logout();tok=null;store.del(TK)}
 };
 
 /* ===== Arayüz ===== */
@@ -70,9 +75,9 @@ const routes={
   <div class="section-head"><h2>Son hareketler</h2><a class="text-link" href="#history">Tümü${IC.chevR}</a></div>
   ${h.items.length?h.items.map(histRow).join(''):'<div class="empty">Henüz hareket yok.</div>'}
   <p class="center"><button class="link" id="rs" type="button">${IC.logout}Oturumu kapat</button></p>`;
-  $('#rs').onclick=async()=>{if(await UI.confirm({title:'Oturum kapatılsın mı?',body:'Nexus Pass’i yeniden açmak için Nexus’tan giriş yapman gerekir.',ok:'Oturumu kapat'})){API.logout();route()}}},
+  $('#rs').onclick=async()=>{if(await UI.confirm({title:'Oturum kapatılsın mı?',body:'Nexus Pass’i yeniden açmak için FOREVYE ID ile giriş yapman gerekir.',ok:'Oturumu kapat'})){await API.logout();route()}}},
  async systems(){
-  const nx=base()&&tok,K=KR.S(),link=(u,l)=>u&&/^https:\/\//.test(u)?`<a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener">${l}${IC.ext}</a>`:'';
+  const nx=base()&&hasAuth(),K=KR.S(),link=(u,l)=>u&&/^https:\/\//.test(u)?`<a class="btn sm" href="${esc(u)}" target="_blank" rel="noopener">${l}${IC.ext}</a>`:'';
   const c=CFG,card=(ic,name,desc,st,act)=>`<div class="card system-card"><div class="system-top"><span class="system-icon">${ic}</span><div><h3>${esc(name)}</h3><div class="mut">${esc(desc)}</div></div></div><div class="system-bottom"><span class="system-state ${st[0]}"><i></i>${esc(st[1])}</span>${act||''}</div></div>`;
   const nxu=CFG.NEXUS_URL?CFG.NEXUS_URL.replace(/\/+$/,'')+'/#/pass':'';
   app.innerHTML=`<header class="page-head"><h1>Bağlı sistemler</h1><p class="sub">Forevye uygulamaları ve bu hesapla çalışan servisler.</p></header><div class="systems-grid">`+
@@ -83,14 +88,17 @@ const routes={
    card(IC.camera,'Retro Camera','Premium erişim kodları',c.RETRO_URL?['on','Adres tanımlı']:['off','Adres tanımlı değil'],link(c.RETRO_URL,'Uygulamayı aç'))+
    card(IC.star,KR.app,'Aktivasyon paketleri, mail ile teslim',['on','Paket akışı açık'],'<a class="btn sm" href="#discover">Paketleri gör</a>')+`</div>`},
  async mine(){skel();const m=await refreshBal(),a=m.entitlements.filter(e=>e.status==='active'),x=m.entitlements.filter(e=>e.status!=='active');
-  app.innerHTML=`<h1>Üyeliklerim</h1>${a.length?a.map(entCard).join(''):'<div class="empty">Henüz aktif bir üyeliğin yok.<br><br><a class="btn primary" href="#discover">Üyelikleri Keşfet</a></div>'}${x.length?'<h2>Süresi dolanlar</h2>'+x.map(entCard).join(''):''}${KRUI.codes()}`},
+  app.innerHTML=`<h1>Üyeliklerim</h1>${a.length?a.map(entCard).join(''):'<div class="empty">Henüz aktif bir üyeliğin yok.<br><br><a class="btn primary" href="#discover">Üyelikleri Keşfet</a></div>'}${x.length?'<h2>Süresi dolanlar</h2>'+x.map(entCard).join(''):''}${idMode()?'<div class="card"><h3>Paylaşım kodu kullan</h3><p class="mut">Başka bir FOREVYE ID hesabının seninle paylaştığı Nexus Pass kodunu kullan.</p><button class="btn" id="redeemShare">Kodu kullan</button></div>':''}${KRUI.codes()}`;
+  if($('#redeemShare'))$('#redeemShare').onclick=async()=>{const code=prompt('Nexus Pass paylaşım kodu');if(!code)return;try{const r=await API.shareRedeem(code);KR.toast(r.replayed?'Bu kod daha önce bu hesapta kullanılmış.':'Paylaşılan abonelik hesabına eklendi.');await routes.mine()}catch(e){KR.toast(e.message||'Kod kullanılamadı.')}}},
  async discover(){skel();const [m,l]=await Promise.all([refreshBal(),API.products()]);
   if(!l.length){app.innerHTML='<div class="empty">Şu anda satışta Nexus Pass paketi bulunmuyor.</div>'+KRUI.shop();return}
   const act=new Set(m.entitlements.filter(e=>e.status==='active').map(e=>e.pid)),apps=[...new Set(l.map(p=>p.app))];
   app.innerHTML='<h1>Üyelikleri Keşfet</h1><h2>Nexus Pass · FN ile</h2>'+apps.map(a=>`<h3 class="grp">${esc(a)}</h3>`+l.filter(p=>p.app===a).map(p=>prodCard(p,act.has(p.id))).join('')).join('')+KRUI.shop()},
  async ent(id){skel();const m=await refreshBal(),e=m.entitlements.find(x=>x.id===id);
   if(!e){app.innerHTML='<div class="empty">Üyelik bulunamadı.</div>';return}
-  app.innerHTML=`<a href="#mine" class="back">${IC.chevL}Üyeliklerim</a><h1>${esc(e.product.app)}</h1><p>${esc(e.product.name)} ${badge(e.status)}</p><div class="card"><table><tr><td>Başlangıç</td><td>${fmt(e.starts)}</td></tr><tr><td>Bitiş</td><td>${fmt(e.expires)}</td></tr><tr><td>Kalan süre</td><td>${e.status==='active'?left(e.expires):e.status==='cancelled'?'İade edildi / kapatıldı':'Süresi doldu'}</td></tr><tr><td>Harcanan</td><td>${fm(e.snap.price)}</td></tr><tr><td>İşlem no</td><td>${esc(e.snap.id)}</td></tr></table><p class="mut">Otomatik yenileme yok. Süre bitince içeriklerin silinmez, yalnızca Premium özellikler kapanır.</p></div>`},
+  const canShare=idMode()&&e.status==='active'&&e.source!=='shared';
+  app.innerHTML=`<a href="#mine" class="back">${IC.chevL}Üyeliklerim</a><h1>${esc(e.product.app)}</h1><p>${esc(e.product.name)} ${badge(e.status)}</p><div class="card"><table><tr><td>Başlangıç</td><td>${fmt(e.starts)}</td></tr><tr><td>Bitiş</td><td>${fmt(e.expires)}</td></tr><tr><td>Kalan süre</td><td>${e.status==='active'?left(e.expires):e.status==='cancelled'?'İade edildi / kapatıldı':'Süresi doldu'}</td></tr><tr><td>Harcanan</td><td>${fm(e.snap.price)}</td></tr><tr><td>İşlem no</td><td>${esc(e.snap.id)}</td></tr><tr><td>Kaynak</td><td>${e.source==='shared'?'Paylaşılan abonelik':'Satın alma'}</td></tr></table><p class="mut">Otomatik yenileme yok. Süre bitince içeriklerin silinmez, yalnızca Premium özellikler kapanır.</p></div>${canShare?'<div class="card"><h3>Bu aboneliği paylaş</h3><p class="mut">Kod en fazla 10 kez kullanılabilir ve aboneliğin bitiş tarihini aşamaz.</p><button class="btn primary" id="makeShare">Paylaşım kodu oluştur</button><div id="shareResult"></div></div>':''}`;
+  if($('#makeShare'))$('#makeShare').onclick=async()=>{const hours=Number(prompt('Kod kaç saat geçerli olsun? (1–168)','24'));if(!Number.isInteger(hours)||hours<1||hours>168)return;const uses=Number(prompt('En fazla kaç hesap kullansın? (1–10)','1'));if(!Number.isInteger(uses)||uses<1||uses>10)return;const button=$('#makeShare');button.disabled=true;try{const r=await API.shareCreate(e.snap.id,uid('share_'),uses,hours);$('#shareResult').innerHTML=`<p><b>Paylaşım kodu</b></p><code>${esc(r.code)}</code><p class="mut">${r.uses}/${r.max_uses} kullanım · Bitiş ${fmt(r.expires_at)}</p><button class="btn" id="copyShare">Kodu kopyala</button><p class="mut">Kod yalnızca güveneceğin kişiyle paylaş. Aynı FOREVYE ID hesabı bu abonelikten bir kez hak kazanabilir.</p>`;$('#copyShare').onclick=()=>KR.copy(r.code)}catch(err){KR.toast(err.message||'Kod oluşturulamadı.')}finally{button.disabled=false}}},
  async p(id){skel();const [m,p]=await Promise.all([refreshBal(),API.product(id)]);
   if(!p||p.status!=='on'){app.innerHTML='<div class="empty">Bu paket artık satışta değil.<br><br><a class="btn" href="#discover">Kataloğa dön</a></div>';return}
   const owned=m.entitlements.find(e=>e.pid===id&&e.status==='active');
@@ -122,19 +130,21 @@ function result(r,p){
 }
 
 function connectCard(msg){
-  const nx=CFG.NEXUS_URL?CFG.NEXUS_URL.replace(/\/+$/,'')+'/#/pass':'';
-  return `${msg?`<div class="card err">${esc(msg)}</div>`:''}<div class="card"><b>Nexus ile giriş</b><p class="mut">Nexus Pass üyelikleri Nexus hesabınla çalışır ve FN bakiyenle alınır. Nexus'a girip <b>İşlemler › Nexus Pass</b> düğmesine bas; buraya otomatik giriş yapılır. Kristalle alınan abonelikler (Mantar Pano, Zamanlayıcı, Astrophoto Cam) için Nexus girişi gerekmez.</p>${nx?`<a class="btn primary" href="${nx}">Nexus'u aç</a>`:'<p class="mut">Nexus adresi ayarlı değil (assets/config.js → NEXUS_URL).</p>'}</div>`;
+  const nx=CFG.NEXUS_URL?CFG.NEXUS_URL.replace(/\/+$/,''):'';
+  return `${msg?`<div class="card err">${esc(msg)}</div>`:''}<div class="card"><b>FOREVYE ID ile giriş</b><p class="mut">Nexus Pass hesabın FOREVYE ID kimliğine bağlanır. Aboneliklerin ve bitiş tarihleri her girişte sunucudan alınır. FN ile satın alma, Nexus sanal cüzdanından yapılır.</p><button class="btn primary" id="idLogin">FOREVYE ID ile giriş yap</button><p class="mut">İlk kullanımda Nexus hesabını bir kez ID ile açıp bağlaman gerekebilir. Bu adım mevcut banka hesabını ID kimliğinle eşleştirir.</p>${nx?`<a class="btn" href="${esc(nx)}" target="_blank" rel="noopener">Nexus hesabını aç / bağla</a>`:''}</div>`;
 }
-function connectScreen(msg){$('#bal').textContent='';app.innerHTML=`<h1>Nexus Pass</h1><p class="sub">Forevye üyeliklerin tek yerde.</p>`+connectCard(msg)}
-/* Nexus girişi yokken: kristalle alınan abonelikler yine çalışır */
+function bindIDLogin(){const b=$('#idLogin');if(b)b.onclick=()=>{if(!window.NPID)return KR.toast('FOREVYE ID bağlantısı yüklenemedi.');NPID.login().catch(e=>KR.toast(e.message))}}
+function connectScreen(msg){$('#bal').textContent='';app.innerHTML=`<h1>Nexus Pass</h1><p class="sub">FOREVYE ID hesabına bağlı üyeliklerin.</p>`+connectCard(msg);bindIDLogin()}
+/* ID oturumu yokken Kristal tabanlı eski abonelik ekranları kullanılabilir. */
 function guest(r,msg){
   $('#bal').textContent='';
   const part=r==='discover'?KRUI.shop():r==='mine'?KRUI.codes():r==='history'?KRUI.reqs():KRUI.homeCard()+KRUI.shop();
-  app.innerHTML=`<h1>Nexus Pass</h1><p class="sub">Forevye üyeliklerin tek yerde.</p>`+connectCard(msg)+part;
+  app.innerHTML=`<h1>Nexus Pass</h1><p class="sub">FOREVYE ID hesabına bağlı üyeliklerin.</p>`+connectCard(msg)+part;bindIDLogin();
 }
-function paintStatus(){const set=(d,t,on,txt)=>{$(d).className=on?'is-on':'is-off';$(t).textContent=txt},K=KR.S();
-  set('#nexus-dot','#nexus-state',!!tok,tok?'Nexus: bağlı':'Nexus: giriş bekleniyor');
+function paintStatus(){const set=(d,t,on,txt)=>{$(d).className=on?'is-on':'is-off';$(t).textContent=txt},K=KR.S(),signed=hasAuth();
+  set('#nexus-dot','#nexus-state',signed,signed?(idMode()?'FOREVYE ID: bağlı':'Nexus: bağlı'):'FOREVYE ID: giriş bekleniyor');
   set('#crystal-dot','#crystal-state',!KR.offline()&&K.id!=='--------',KR.offline()?'Kristal: çevrimdışı':K.id==='--------'?'Kristal: bağlanıyor':'Kristal: bağlı')}
+
 function paintK(){const s=KR.S();$('#kbal').innerHTML=KRUI.amount(s.bal)}
 async function route(){
   await boot;await Promise.race([KR.ready(),new Promise(r=>setTimeout(r,4000))]);
@@ -143,8 +153,8 @@ async function route(){
   paintK();paintStatus();document.title=({home:'Genel bakış',mine:'Üyeliklerim',discover:'Keşfet',history:'Hareketler',systems:'Bağlı sistemler',acct:'Kristal hesabı',p:'Paket',k:'Paket',ent:'Üyelik'}[r]||'Genel bakış')+' · Nexus Pass';
   if(r==='k'){app.innerHTML=KRUI.detail(a,b);window.scrollTo(0,0);return}
   if(r==='acct'){app.innerHTML=KRUI.acct();window.scrollTo(0,0);return}
-  if(!tok){if(r==='ent'||r==='p')return connectScreen(bootErr||undefined);return guest(r,bootErr||undefined)}
-  try{await (routes[r]||routes.home)(a);window.scrollTo(0,0)}catch(e){if(e.message==='AUTH')guest(r,'Oturum süresi doldu. Nexus’tan Nexus Pass’i yeniden aç.');else if(e.message==='RATE')app.innerHTML='<div class="empty">Çok fazla deneme. Birkaç dakika sonra tekrar dene.</div>';else retry(route)}
+  if(!hasAuth()){if(r==='ent'||r==='p')return connectScreen(bootErr||undefined);return guest(r,bootErr||undefined)}
+  try{await (routes[r]||routes.home)(a);window.scrollTo(0,0)}catch(e){if(e.message==='AUTH')guest(r,'Oturum süresi doldu. FOREVYE ID ile yeniden giriş yap.');else if(e.message==='RATE')app.innerHTML='<div class="empty">Çok fazla deneme. Birkaç dakika sonra tekrar dene.</div>';else if(e.status===409&&idMode())connectScreen(e.message+' Nexus hesabını ID ile bir kez bağladıktan sonra buraya dön.');else retry(route)}
 }
 const net=()=>$('#offline').hidden=navigator.onLine;
 addEventListener('online',net);addEventListener('offline',net);addEventListener('hashchange',route);addEventListener('kr:refresh',()=>route());

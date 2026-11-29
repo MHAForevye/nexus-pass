@@ -127,6 +127,15 @@
     subscriptionState: function () { return walletApi('/api/npass/id/subscriptions/state', {}); },
     purchase: function (productId, periods, idem) { return walletApi('/api/npass/id/subscriptions/purchase', { product_id: productId, periods: periods || 1, idem: idem }); },
     autoRenew: function (productId, enabled) { return walletApi('/api/npass/id/subscriptions/auto-renew', { product_id: productId, enabled: !!enabled }); },
-    shareCode: function (productId) { return walletApi('/api/npass/id/subscriptions/share-code', { product_id: productId }); }
+    shareCode: function (productId) { return walletApi('/api/npass/id/subscriptions/share-code', { product_id: productId }); },
+    passState: function () { return api('/api/npass/id/pass/state', {}); },
+    passCatalog: function () { return api('/api/npass/id/pass/catalog', {}); },
+    passPurchases: function (page, size) { return api('/api/npass/id/pass/purchases', { page: page || 0, size: size || 5 }); },
+    passPurchase: function (pid, idem) { return api('/api/npass/id/pass/purchase', { pid: pid, idem: idem }); },
+    passShareCreate: function (purchaseId, requestKey, maxUses, expiresInHours) {
+      return api('/api/npass/id/pass/share/create', { purchase_id: purchaseId, request_key: requestKey, max_uses: maxUses, expires_in_hours: expiresInHours });
+    },
+    passShareRedeem: function (code) { return api('/api/npass/id/pass/share/redeem', { code: code }); },
+    passShareRevoke: function (shareId) { return api('/api/npass/id/pass/share/revoke', { share_id: shareId }); }
   };
 })();
