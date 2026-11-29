@@ -14,7 +14,7 @@ window.NEXUS_PASS_CONFIG = {
   MANTAR_URL: 'https://frovyes.github.io/mantarpano/',
   // Zamanlayıcı ve Retro Camera adresleri (sonunda /): kod satın alınınca "…'da aç" düğmesi kodu #kod= ile taşır, uygulama kendiliğinden etkinleştirir.
   // Gerçek yayın adreslerini yaz; boş bırakılırsa ilgili "aç" düğmesi çıkmaz (kod yine kopyalanabilir).
-  ZAMAN_URL: 'https://frovyes.github.io/zamanlayici/',
-  RETRO_URL: 'https://frovyes.github.io/retro-camera/',
+  ZAMAN_URL: 'https://mhaforevye.github.io/zamanlayici/',
+  RETRO_URL: 'https://mhaforevye.github.io/retro-camera/',
   NEXUS_URL: 'https://forevye-nexus.forevyenexus.workers.dev'
 };

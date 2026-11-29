@@ -15,6 +15,8 @@ test('Nexus Pass keeps Bank, FOREVYE ID and Micro-Klima crystal APIs on their ow
   assert.equal(c.KRISTAL_API_BASE, 'https://mikroklimakontrolmerkezi.forevye.workers.dev');
   assert.equal(c.ID_URL, 'https://mhaforevye.github.io/forevye-id/');
   assert.equal(c.ID_REDIRECT_URI, 'https://mhaforevye.github.io/nexus-pass/');
+  assert.equal(c.ZAMAN_URL, 'https://mhaforevye.github.io/zamanlayici/');
+  assert.equal(c.RETRO_URL, 'https://mhaforevye.github.io/retro-camera/');
 });
 
 test('Pass identity client uses ID app-token routes, not the legacy Site-ID secret for normal requests', () => {
