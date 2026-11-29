@@ -35,7 +35,7 @@ Forevye Mağaza'nın abonelik tarafı Nexus Pass'in kendi ekranlarına işlendi;
 
 Kristal sunucusu ayrıdır (Cloudflare Worker + D1, hava reposundaki `worker/`); Nexus girişi gerektirmez, kendi hesabı vardır (Site ID + anahtar, `localStorage`). **Kurulum:** `assets/config.js` → `KRISTAL_API_BASE`; hava reposunda `wrangler.toml` → `MARKET_ORIGIN = "https://mhaforevye.github.io"` (yalnızca alan adı) ve `npx wrangler deploy`, yoksa bakiye gelmez (CORS). Hava'daki `MARKET_URL` ve Mantar Pano'daki `STORE_URL` bu sitenin adresine (`…/nexus-pass/`) çevrilmeli. Testler: `npm test`.
 
-**Retro Camera:** `config.js` → `RETRO_URL` (ve `ZAMAN_URL`) gerçek yayın adresi olmalı. Sunucu tarafında `retro` ürünü, `/api/rpass/buy`, `/api/admin/rpass(es)` ve `/api/retro/redeem|verify` uçları gerekir; ayrıntı Retro Camera'daki `SUNUCU.md` dosyasında.
+**Retro Camera:** `assets/config.js` → `RETRO_URL` gerçek yayın adresi olmalı. Premium 3/7 günlük kristal tarifesi, `/api/rpass/buy`, `/api/admin/rpass(es)` ve `/api/retro/redeem|verify` uçları Mikro-Klima Worker'ında etkin. FOREVYE ID üzerinden doğrudan abonelik satın alma da desteklenir; ayrıntı Retro Camera'daki `SUNUCU.md` dosyasında.
 
 ## Arayüz
 - Sistem yazı tipi (SF Pro / Segoe UI), harici yazı tipi yüklenmez. Açık ve koyu tema; üst çubuktaki düğme sistem, açık, koyu arasında geçiş yapar (seçim `localStorage`'da).

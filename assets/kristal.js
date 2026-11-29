@@ -13,7 +13,7 @@
   };
   var SCFG = { daily: 30, streak: { every: 7, bonus: 60 }, packs: [{ name: '3 Günlük Paket', short: '3 günlük', cost: 500 }, { name: '7 Günlük Paket (Haftalık)', short: '7 günlük', cost: 1000 }], mantar: { days: 7, tiers: [{ id: 'pro', name: 'Mantar Pano Pro', short: 'Pro', cost: 120 }, { id: 'unl', name: 'Mantar Pano Sınırsız', short: 'Sınırsız', cost: 250 }] },
     zaman: { tiers: [{ id: 'plus', name: 'Zamanlayıcı Plus', short: 'Plus' }, { id: 'premium', name: 'Zamanlayıcı Premium', short: 'Premium' }], plans: [{ tier: 'plus', days: 3, cost: 100 }, { tier: 'plus', days: 7, cost: 200 }, { tier: 'premium', days: 3, cost: 250 }, { tier: 'premium', days: 7, cost: 500 }], save7: { plus: 14, premium: 14 } },
-    retro: { tiers: [{ id: 'premium', name: 'Retro Camera Premium', short: 'Premium' }], plans: [], save7: {} } };
+    retro: { tiers: [{ id: 'premium', name: 'Retro Camera Premium', short: 'Premium' }], plans: [{ tier: 'premium', days: 3, cost: 250 }, { tier: 'premium', days: 7, cost: 500 }], save7: {} } };
   var S = blank(), creds = null, todayS = '', offline = false, busy = false, lastSync = 0, reinit = false, listeners = [], ready = null;
 
   function blank() { return { id: '--------', bal: 0, earned: 0, gift: 0, spent: 0, days: 0, first: '', last: '', cam: '', pending: '', reqs: [], codes: [], passes: [], zpasses: [], rpasses: [], streak: { n: 0, best: 0, shield: 0, paid: 0, last: '' } }; }
