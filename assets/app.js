@@ -69,7 +69,7 @@ const routes={
   <div class="metric-grid">
    <a class="card metric tap" href="#mine"><span class="metric-k">Aktif üyelik</span><b class="metric-v">${act.length}</b><span class="mut">${act.length?'En yakın bitiş: '+fmt(act[0].expires):'Henüz aktif üyelik yok'}</span></a>
    <div class="card metric"><span class="metric-k">FN bakiyesi</span><b class="metric-v">${fm(m.balance)}</b><span class="mut">Nexus hesabın</span></div>
-   <a class="card metric tap" href="#acct"><span class="metric-k">Kristal bakiyesi</span><b class="metric-v">${KRUI.amount(K.bal)}</b><span class="mut">Site ID: ${esc(K.id)}</span></a>
+   <a class="card metric tap" href="#acct"><span class="metric-k">Nexus Bank kristal bakiyesi</span><b class="metric-v">${KRUI.amount(K.bal)}</b><span class="mut">Canlı Banka bakiyesi · tek kristal kaynağı</span></a>
   </div>
   ${act.length?'':`<div class="card"><b>Henüz aktif bir üyeliğin yok</b><p class="mut">Paketleri inceleyip FN ile üyelik alabilirsin.</p><a class="btn primary" href="#discover">Üyelikleri keşfet</a></div>`}
   <div class="section-head"><h2>Son hareketler</h2><a class="text-link" href="#history">Tümü${IC.chevR}</a></div>
@@ -82,7 +82,7 @@ const routes={
   const nxu=CFG.NEXUS_URL?CFG.NEXUS_URL.replace(/\/+$/,'')+'/#/pass':'';
   app.innerHTML=`<header class="page-head"><h1>Bağlı sistemler</h1><p class="sub">Forevye uygulamaları ve bu hesapla çalışan servisler.</p></header><div class="systems-grid">`+
    card(IC.shield,'Nexus','FN bakiyesi ve Nexus Pass üyelikleri',nx?['on','Oturum açık']:['off','Giriş bekleniyor'],link(nxu,'Nexus’u aç'))+
-   card('<img class="ic-img" src="assets/crystal.svg" alt="">','Kristal hesabı','Kristal bakiyesi, kodlar ve hesap yedeği',KR.offline()?['off','Sunucuya ulaşılamadı']:['on','Bağlı'],'<a class="btn sm" href="#acct">Hesabı aç</a>')+
+   card(IC.shield,'Nexus Bank kristali','Tek bakiye kaynağı · tüm Pass kristal harcamaları Banka defterinden yapılır',KR.offline()?['off','Banka bağlantısı yok']:['on','Banka bağlı'],'<a class="btn sm" href="#acct">Banka bakiyesi</a>')+
    card(IC.board,'Mantar Pano','Pro ve Sınırsız erişim kodları',c.MANTAR_URL?['on','Adres tanımlı']:['off','Adres tanımlı değil'],link(c.MANTAR_URL,'Uygulamayı aç'))+
    card(IC.timer,'Zamanlayıcı','Plus ve Premium erişim kodları',c.ZAMAN_URL?['on','Adres tanımlı']:['off','Adres tanımlı değil'],link(c.ZAMAN_URL,'Uygulamayı aç'))+
    card(IC.camera,'Retro Camera','Premium erişim kodları',c.RETRO_URL?['on','Adres tanımlı']:['off','Adres tanımlı değil'],link(c.RETRO_URL,'Uygulamayı aç'))+
@@ -143,14 +143,14 @@ function guest(r,msg){
 }
 function paintStatus(){const set=(d,t,on,txt)=>{$(d).className=on?'is-on':'is-off';$(t).textContent=txt},K=KR.S(),signed=hasAuth();
   set('#nexus-dot','#nexus-state',signed,signed?(idMode()?'FOREVYE ID: bağlı':'Nexus: bağlı'):'FOREVYE ID: giriş bekleniyor');
-  set('#crystal-dot','#crystal-state',!KR.offline()&&K.id!=='--------',KR.offline()?'Kristal: çevrimdışı':K.id==='--------'?'Kristal: bağlanıyor':'Kristal: bağlı')}
+  set('#crystal-dot','#crystal-state',!KR.offline()&&K.id!=='--------',KR.offline()?'Banka: çevrimdışı':K.id==='--------'?'Banka: bağlanıyor':'Banka: bağlı')}
 
 function paintK(){const s=KR.S();$('#kbal').innerHTML=KRUI.amount(s.bal)}
 async function route(){
   await boot;await Promise.race([KR.ready(),new Promise(r=>setTimeout(r,4000))]);
   const [r,a,b]=(location.hash.slice(1)||'home').split('/');$('#modal').hidden=true;
   document.querySelectorAll('[data-r]').forEach(t=>{const on=t.dataset.r===({p:'discover',k:'discover',ent:'mine'}[r]||r);t.classList.toggle('on',on);on?t.setAttribute('aria-current','page'):t.removeAttribute('aria-current')});
-  paintK();paintStatus();document.title=({home:'Genel bakış',mine:'Üyeliklerim',discover:'Keşfet',history:'Hareketler',systems:'Bağlı sistemler',acct:'Kristal hesabı',p:'Paket',k:'Paket',ent:'Üyelik'}[r]||'Genel bakış')+' · Nexus Pass';
+  paintK();paintStatus();document.title=({home:'Genel bakış',mine:'Üyeliklerim',discover:'Keşfet',history:'Hareketler',systems:'Bağlı sistemler',acct:'Nexus Bank kristali',p:'Paket',k:'Paket',ent:'Üyelik'}[r]||'Genel bakış')+' · Nexus Pass';
   if(r==='k'){app.innerHTML=KRUI.detail(a,b);window.scrollTo(0,0);return}
   if(r==='acct'){app.innerHTML=KRUI.acct();window.scrollTo(0,0);return}
   if(!hasAuth()){if(r==='ent'||r==='p')return connectScreen(bootErr||undefined);return guest(r,bootErr||undefined)}

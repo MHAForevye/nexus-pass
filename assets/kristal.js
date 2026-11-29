@@ -1,15 +1,14 @@
 'use strict';
-/* ===== Kristal istemcisi (Forevye Mağaza'dan taşındı: yalnızca abonelikler + Astrophoto Cam) =====
-   Kristal ayrı sunucudadır (Cloudflare Worker + D1, hava reposundaki worker/index.js; adres: config.js › KRISTAL_API_BASE).
-   Bakiye, fiyat, günlük ödül, satın alma ve kodlar sunucuda; burası yalnızca ister ve gösterir (tarayıcıdaki sayıyı değiştirmek hiçbir şeyi değiştirmez).
-   FOREVYE ID ile girişte kristal hesabı ID'ye bir kez bağlanır; diğer cihazlarda gizli Site ID anahtarı gerekmez.
-   Abonelikler ID hesabına tanımlanır; uyumsuz uygulamalara paylaşım kodu istenince üretilir. */
+/* Nexus Pass kristal istemcisi: tek bakiye kaynağı Nexus Bank'dır.
+   FOREVYE ID ile doğrulanmış oturum, Banka hesabını sunucu tarafında eşler.
+   Yerel eski bakiye yalnızca ilk eşleştirmede tek seferlik Banka'ya taşınır;
+   Pass yerel kristal bakiyesi üretmez, saklamaz veya harcamaz. */
 (function () {
   var P = window.NEXUS_PASS_CONFIG || {};
   var CFG = {
     mail: ['mustafahakansunum', 'gmail.com'],   // parçalı yazılır (botlar toplamasın)
     app: 'Astrophoto Cam',
-    seenKey: 'mk_kristal2_seen', key: 'mk_kristal2',   // Mağaza ile aynı anahtarlar: aynı alan adında eski hesap kendiliğinden bulunur
+    key: 'mk_kristal2', // yalnızca eski hesabın tek seferlik eşleştirme kimliği + Banka önbelleği
     owner: 'llbha0uxr6'                                 // gizli kelimenin özeti: sadece yönetici bölümünü AÇAR, yetki vermez (yetki sunucuda ADMIN_TOKEN)
   };
   var SCFG = { daily: 30, streak: { every: 7, bonus: 60 }, packs: [{ name: '3 Günlük Paket', short: '3 günlük', cost: 500 }, { name: '7 Günlük Paket (Haftalık)', short: '7 günlük', cost: 1000 }], mantar: { days: 7, tiers: [{ id: 'pro', name: 'Mantar Pano Pro', short: 'Pro', cost: 120 }, { id: 'unl', name: 'Mantar Pano Sınırsız', short: 'Sınırsız', cost: 250 }] },
@@ -30,13 +29,16 @@
   function loadLocal() {
     try {
       var o = JSON.parse(localStorage.getItem(CFG.key));
-      if (o && /^\d{8}$/.test(String(o.id)) && /^[A-Za-z0-9_-]{20,64}$/.test(String(o.token))) {
-        creds = { id: String(o.id), token: String(o.token) };
-        if (o.cache && o.cache.s) { S = norm(o.cache.s); if (o.cache.cfg) SCFG = o.cache.cfg; }
-      }
+      // Eski yerel cüzdan yalnızca kod/talep yönetimi için tutulur; KRS bakiyesi değildir.
+      if (o && /^\d{8}$/.test(String(o.id)) && /^[A-Za-z0-9_-]{20,64}$/.test(String(o.token))) creds = { id: String(o.id), token: String(o.token) };
+      // Çevrimdışı gösterim yalnızca daha önce Banka'dan geldiği işaretli snapshot olabilir.
+      if (o && o.bankOnly === true && o.cache && o.cache.s) { S = norm(o.cache.s); if (o.cache.cfg) SCFG = o.cache.cfg; }
     } catch (e) {}
   }
-  function saveLocal(cfg) { if (creds) try { localStorage.setItem(CFG.key, JSON.stringify({ id: creds.id, token: creds.token, cache: { s: S, cfg: cfg || SCFG } })); } catch (e) {} }
+  function saveLocal(cfg) {
+    if (!creds) return;
+    try { localStorage.setItem(CFG.key, JSON.stringify({ id: creds.id, token: creds.token, bankOnly: true, cache: { s: S, cfg: cfg || SCFG } })); } catch (e) {}
+  }
 
   /* ===== Sunucu ===== */
   function api(path, body, admin) {
@@ -52,78 +54,35 @@
   }
   function apply(d) {
     if (d.id && d.token) creds = { id: d.id, token: d.token };
-    if (d.s) S = norm(d.s);
+    var bankSource = !!(d.identity && d.identity.crystalSource === 'nexus_bank') || d.paymentSource === 'nexus_bank';
+    if (d.s && bankSource) S = norm(d.s);
+    else if (bankSource && Number.isFinite(Number(d.balance))) S.bal = Number(d.balance);
     if (d.cfg) SCFG = d.cfg;
     if (d.today) todayS = d.today;
-    offline = false; saveLocal(d.cfg);
-    if (d.streakBonus > 0) setTimeout(function () { toast('Seri ödülü: +' + d.streakBonus + ' kristal!'); }, 600);
+    offline = false;
+    if (bankSource) saveLocal(d.cfg);
     emit();
   }
   function sync() {
     if (busy) return Promise.resolve();
     busy = true; lastSync = Date.now();
-    var req = window.NPID && NPID.isAuthenticated()
-      ? NPID.sync(S.streak)
-      : api(creds ? '/sync' : '/init', {});
-    return req.then(apply, function (e) {
-      if (!(window.NPID && NPID.isAuthenticated()) && e.status === 401 && creds && !reinit) {      // eski kimlik sunucuda yok: eskisini yedekle, yeni hesap aç
-        reinit = true;
-        try { localStorage.setItem(CFG.key + '_old', localStorage.getItem(CFG.key) || ''); } catch (x) {}
-        creds = null; S = blank(); busy = false;
-        setTimeout(function () { toast('Hesabın sunucuda bulunamadı, yeni hesap açılıyor. Eskisini Hesap sayfasından geri yükleyebilirsin.'); }, 400);
-        return sync();
+    if (!(window.NPID && NPID.isAuthenticated())) {
+      offline = false;
+      S = blank();
+      emit();
+      busy = false;
+      return Promise.resolve();
+    }
+    return NPID.sync(null).then(function (d) {
+      if (!d || !d.bank || d.bank.linked !== true || !d.identity || d.identity.crystalSource !== 'nexus_bank') {
+        throw new Error('Nexus Bank kristal hesabı doğrulanamadı. Banka bağlantısı olmadan yerel bakiye kullanılamaz.');
       }
-      if (e.net || !e.status) offline = true; else if (e.status === 429) toast(e.message);
+      apply(d);
+    }, function (e) {
+      offline = true;
+      if (e.status === 429) toast(e.message);
       emit();
     }).then(function () { busy = false; }, function () { busy = false; });
-  }
-
-  /* ===== Hesap: eski hesabı geri yükleme, taşıma bağlantısı (#hesap=ID.ANAHTAR), yedek ===== */
-  function oldCreds() {
-    try {
-      var o = JSON.parse(localStorage.getItem(CFG.key + '_old'));
-      if (o && /^\d{8}$/.test(String(o.id)) && /^[A-Za-z0-9_-]{20,64}$/.test(String(o.token)) && (!creds || creds.id !== String(o.id))) return { id: String(o.id), token: String(o.token) };
-    } catch (e) {}
-    return null;
-  }
-  function restoreOld() {
-    var o = oldCreds(); if (!o) return;
-    if (!confirm('Şu anki hesabın (ID ' + S.id + ') yerine önceki hesabın (ID ' + o.id + ') yüklensin mi? Şu anki hesabın anahtarı silinir; yeni hesapta kristal biriktirdiysen kaybolur.')) return;
-    var cur = creds; creds = o;
-    api('/sync').then(function (d) { try { localStorage.removeItem(CFG.key + '_old'); } catch (x) {} apply(d); toast('Önceki hesap yüklendi. Bakiye: ' + S.bal); },
-      function (e) { creds = cur; toast(e.status === 401 ? 'Önceki hesap sunucuda da bulunamadı.' : e.message); });
-  }
-  function seenIds() { try { var a = JSON.parse(localStorage.getItem(CFG.seenKey)); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
-  function markSeen(id) { var a = seenIds(); if (a.indexOf(id) < 0) { a.push(id); try { localStorage.setItem(CFG.seenKey, JSON.stringify(a.slice(-20))); } catch (e) {} } }
-  /* Sunucuya sormadan kimliği değiştirmez: önce o hesap gerçekten var mı diye /sync ile dener, olmazsa eskisine döner. */
-  function adopt(c, quiet) {
-    var cur = creds, curRaw = ''; try { curRaw = localStorage.getItem(CFG.key) || ''; } catch (e) {}
-    creds = c;
-    return api('/sync').then(function (d) {
-      if (cur && cur.id !== c.id && curRaw) { try { localStorage.setItem(CFG.key + '_old', curRaw); } catch (e) {} }
-      markSeen(c.id); apply(d); if (!quiet) toast('Hesap yüklendi. Bakiye: ' + S.bal); return true;
-    }, function (e) { creds = cur; toast(e.status === 401 ? 'Bu hesap sunucuda bulunamadı.' : e.message); if (!cur) sync(); return false; });
-  }
-  function handoff() {
-    if (!/(^#|&)hesap=/.test(location.hash)) return false;
-    var c = window.MKHesap && MKHesap.parseHash(location.hash);
-    try { history.replaceState(null, '', location.pathname + location.search + '#home'); } catch (e) {}   // anahtar adres çubuğunda ve geçmişte kalmasın
-    if (!c) { toast('Hesap bağlantısı bozuk, kopyalanırken kesilmiş olabilir.'); return false; }
-    if (creds && creds.id === c.id) { markSeen(c.id); return false; }
-    if (seenIds().indexOf(c.id) >= 0) return false;      // bu hesap daha önce taşınmış: tekrar sorma
-    if (creds && !confirm('Bağlantıdaki kristal hesabı (ID ' + c.id + ') yüklensin mi? Şu anki hesabın (ID ' + creds.id + (S.bal > 0 ? ', ' + S.bal + ' kristal' : '') + ') silinmez, "Önceki hesabımı geri yükle" ile dönebilirsin.')) { markSeen(c.id); return false; }
-    adopt(c); return true;
-  }
-  function backupCopy() {
-    if (!creds) return toast('Henüz hesap yok.');
-    copy(MKHesap.makeBackup(creds), 'Hesap yedeği kopyalandı. Bu metni kimseyle paylaşma: hesabı açar.');
-  }
-  function backupLoad(text) {
-    var c = MKHesap.parseBackup(text);
-    if (!c) { toast('Yedek metni tanınmadı. Hava uygulamasındaki ya da Mağaza\'daki yedeği olduğu gibi yapıştır.'); return Promise.resolve(false); }
-    if (creds && creds.id === c.id) { toast('Bu hesap zaten yüklü.'); return Promise.resolve(false); }
-    if (!confirm('ID ' + c.id + ' hesabı yüklensin mi? Şu anki hesabın silinmez, geri yükleyebilirsin.')) return Promise.resolve(false);
-    return adopt(c);
   }
 
   /* ===== Küçük bildirim, kopyalama ===== */
@@ -164,24 +123,29 @@
     var v = zamanCfg().save7 && zamanCfg().save7[tier]; if (typeof v === 'number') return v;
     var a = zPlanOf(tier, 3), b = zPlanOf(tier, 7); return a && b ? Math.round((1 - b.cost / (a.cost * 7 / 3)) * 100) : 0;
   }
-  function daysToAfford(need) { return Math.ceil(need / (SCFG.daily || 30)); }
+  function daysToAfford(need) { return 0; }
 
   /* ===== Satın alma (hepsi sunucuda; hata olursa dönen güncel durum da uygulanır) ===== */
   function spend(path, body) {
     return api(path, body).then(function (d) { apply(d); return d; }, function (e) { if (e.data && e.data.s) apply(e.data); throw e; });
   }
-  var buyPack = function (i, cam) { return spend('/buy', { pack: i, cam: String(cam || '').slice(0, 60) }); };
-  var buyMantar = function (tier) { return spend('/pass/buy', { tier: tier }); };
-  var buyZaman = function (tier, days) { return spend('/zpass/buy', { tier: tier, days: days }); };
-  var buyRetro = function (tier, days) { return spend('/rpass/buy', { tier: tier, days: days }); };
-  var mailDone = function () { return api('/mail-done').then(apply); };
+  function makeIdem(prefix) { return String(prefix || 'npass_') + (window.crypto && crypto.randomUUID ? crypto.randomUUID().replace(/[^A-Za-z0-9_-]/g, '') : String(Date.now()) + Math.random().toString(36).slice(2)); }
+  function bankPurchase(promise) { return promise.then(function (d) { return sync().then(function () { return d; }); }); }
+  var buyPack = function (i, cam, idem) {
+    if (!(window.NPID && NPID.isAuthenticated())) return Promise.reject(new Error('Kristal harcamak için önce FOREVYE ID ile giriş yap.'));
+    return bankPurchase(NPID.packPurchase(i, String(cam || '').slice(0, 60), idem || makeIdem('pack_')));
+  };
+  var buyMantar = function (tier) { return bankPurchase(NPID.purchase('mantar-' + tier, 1, makeIdem('mantar_'))); };
+  var buyZaman = function (tier, days) { return bankPurchase(NPID.purchase('timer-' + tier + '-' + days, 1, makeIdem('timer_'))); };
+  var buyRetro = function (tier, days) { return bankPurchase(NPID.purchase('retro-' + tier + '-' + days, 1, makeIdem('retro_'))); };
+  var mailDone = function () { return api('/mail-done').then(function (d) { sync(); return d; }); };
 
   /* ===== Astrophoto Cam: mail talebi ===== */
   function mailAddr() { return CFG.mail.join('@'); }
   function mailSubject(r) { return 'Aktivasyon Kodu Talebi - ' + CFG.app + ' (' + r.pack + ') #' + r.no; }
   function mailBody(r) {
     return ['Merhaba,', '', "Forevye Mağaza'daki ID'm: " + S.id, 'Mağazadan ' + r.cost + ' kristal harcayarak ' + r.pack + ' ' + CFG.app + ' aktivasyon hakkı aldım.', CFG.app + " ID'm: " + r.cam, '',
-      'Talep no: ' + r.no, 'Talep zamanı: ' + r.t, 'Giriş günü: ' + S.days + ' (giriş ödülü ' + S.earned + ', hediye ' + S.gift + ', harcanan ' + S.spent + ', kalan ' + S.bal + ')', '',
+      'Talep no: ' + r.no, 'Talep zamanı: ' + r.t, 'Nexus Bank kristal bakiyesi: ' + S.bal, '',
       'Talep sunucuda kayıtlıdır; numarayı kontrol edip aktivasyon kodumu gönderebilir misiniz? Gerekirse ekran görüntüsünü bu maile ekleyeceğim.'].join('\r\n');
   }
   var isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
@@ -217,13 +181,11 @@
   };
 
   function start() {
-    loadLocal(); if (creds) markSeen(creds.id);
+    loadLocal();
     emit();
-    handoff();
     ready = (window.NPID ? NPID.init().then(function () { return sync(); }, function (e) { toast(e.message); return sync(); }) : sync());
     lastSync = Date.now();
-    addEventListener('hashchange', function () { if (/(^#|&)hesap=/.test(location.hash)) handoff(); });
-    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && Date.now() - lastSync > 60000) sync(); });   // gün değişiminden sonra açılırsa ödül ver
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible' && Date.now() - lastSync > 60000) sync(); });
     return ready;
   }
 
@@ -234,14 +196,12 @@
     buyPack: buyPack, buyMantar: buyMantar, buyZaman: buyZaman, buyRetro: buyRetro, mailDone: mailDone,
     pendingReq: pendingReq, mailAddr: mailAddr, openMail: openMail, openGmail: openGmail, mailCopy: mailCopy,
     passState: passState, fmtCode: fmtCode, normCode: normCode, copy: copy, toast: toast,
-    oldCreds: oldCreds, restoreOld: restoreOld, backupCopy: backupCopy, backupLoad: backupLoad,
     appUrl: function (kind, code) { var u = String(({ mantar: P.MANTAR_URL, zaman: P.ZAMAN_URL, retro: P.RETRO_URL })[kind] || ''); return /^https:\/\//.test(u) && code ? u.replace(/#.*$/, '') + '#kod=' + encodeURIComponent(fmtCode(code)) : ''; },
     isOwnerWord: isOwnerWord, admin: admin, app: CFG.app, sync: sync,
     idLogged: function () { return !!(window.NPID && NPID.isAuthenticated()); },
     idLogin: function () { return window.NPID ? NPID.login() : Promise.reject(new Error('FOREVYE ID bağlantısı yüklenemedi.')); },
     idLogout: function () { return window.NPID ? NPID.logout() : Promise.resolve(); },
     bankState: function () { return NPID.bankState(); },
-    bankTransfer: function (crystals, idem) { return NPID.transfer(crystals, idem); },
     buySubscription: function (productId, periods, idem) { return NPID.purchase(productId, periods, idem); },
     shareCode: function (productId) { return NPID.shareCode(productId); },
     subscriptionsState: function () { return NPID.subscriptionState(); },

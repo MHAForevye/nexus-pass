@@ -4,7 +4,7 @@
 (function () {
   var K = window.KR, $ = function (s) { return document.querySelector(s); };
   var esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); };
-  var kc = function (n) { return '<span class="kamt"><img src="assets/crystal.svg" alt="">' + (+n || 0).toLocaleString('tr-TR', { maximumFractionDigits: 4 }) + '</span>'; };
+  var kc = function (n) { return '<span class="kamt"><img src="assets/crystal.svg" alt="Nexus Bank kristali">' + (+n || 0).toLocaleString('tr-TR', { maximumFractionDigits: 4 }) + '</span>'; };
   var admOpen = false, lastNo = '', camDraft = '';
 
   /* ===== Liste kartları ===== */
@@ -12,7 +12,7 @@
     return '<a class="card tap item' + (off ? ' dim' : '') + '" href="#' + href + '"><span class="item-ic">' + icon + '</span><div class="item-body"><div class="row"><h3>' + esc(title) + '</h3><b>' + right + '</b></div><div class="mut">' + esc(sub) + '</div></div></a>';
   }
   function shop() {
-    var S = K.S(), h = '<div class="section-head"><h2>Kristal ile abonelikler</h2><a class="text-link" href="#acct">Hesap' + IC.chevR + '</a></div><p class="mut lead">Bakiyen: <b>' + kc(S.bal) + '</b>' + (K.offline() ? '. Sunucuya bağlanılamadı, son bilinen değer gösteriliyor.' : '') + '</p>';
+    var S = K.S(), h = '<div class="section-head"><h2>Nexus Bank kristalleriyle abonelikler</h2><a class="text-link" href="#acct">Hesap' + IC.chevR + '</a></div><p class="mut lead">Bakiyen: <b>' + kc(S.bal) + '</b>' + (K.offline() ? '. Sunucuya bağlanılamadı, son bilinen değer gösteriliyor.' : '') + '</p>';
     var md = K.mantarCfg().days;
     h += '<h3 class="grp">Mantar Pano</h3>' + (K.mantarCfg().tiers.map(function (t) { return item('k/mantar/' + t.id, IC.board, t.name, md + ' gün · ID hesabına tanımlanır', kc(t.cost), S.bal < t.cost); }).join('') || '<div class="empty">Paket yok.</div>');
     h += '<h3 class="grp">Zamanlayıcı</h3>' + (K.zamanCfg().plans.map(function (p) {
@@ -56,11 +56,11 @@
   }
   function homeCard() {
     var S = K.S();
-    return '<a class="card tap" href="#acct"><div class="row"><h3>Kristal hesabım</h3><b>' + kc(S.bal) + '</b></div><div class="mut">Site ID: ' + esc(S.id) + (S.last && S.last === K.today() ? ' · bugünkü giriş ödülün alındı' : '') + '</div></a>';
+    return '<a class="card tap" href="#acct"><div class="row"><h3>Nexus Bank kristal bakiyem</h3><b>' + kc(S.bal) + '</b></div><div class="mut">Bakiye doğrudan Nexus Bank hesabından okunur; Pass ayrı kristal tutmaz.</div></a>';
   }
 
   /* ===== Ürün sayfası ve satın alma ===== */
-  function need(cost) { var S = K.S(); return S.bal >= cost ? '' : '<p class="err">Yetersiz kristal · yaklaşık ' + K.daysToAfford(cost - S.bal) + ' gün daha (seri ödülü hesaba katılmadan).</p>'; }
+  function need(cost) { var S = K.S(); return S.bal >= cost ? '' : '<p class="err">Nexus Bank kristal bakiyen yetersiz. Kristal yüklemek için Banka hesabını aç.</p><a class="btn sm" href="' + esc((window.NEXUS_PASS_CONFIG || {}).NEXUS_URL || 'https://forevye-nexus.forevyenexus.workers.dev/') + '" target="_blank" rel="noopener">Nexus Bank’ı aç ' + IC.ext + '</a>'; }
   function detail(kind, id) {
     var S = K.S(), back = '<a href="#discover" class="back">' + IC.chevL + 'Keşfet</a>';
     if (kind === 'mantar') {
@@ -107,7 +107,7 @@
     else if (kind === 'zaman') { var m = /^(plus|premium)-(\d+)$/.exec(id), p = m && K.zPlanOf(m[1], +m[2]); if (!p) return; var tr = K.zTier(p.tier); label = (tr ? tr.name : 'Zamanlayıcı') + ' ' + p.days + ' gün için ' + p.cost + ' kristal'; var productId = 'timer-' + p.tier + '-' + p.days; run = function () { return K.buySubscription(productId, 1, idemKey()); }; show = function () { return subscriptionResult((tr ? tr.name : 'Zamanlayıcı') + ' · ' + p.days + ' gün', productId); }; }
     else { var pk = K.cfg().packs[+id]; if (!pk) return; var cam = ($('#camId') ? $('#camId').value : '').trim(); camDraft = cam;
       if (cam.length < 3) { if ($('#camId')) $('#camId').focus(); return K.toast('Önce ' + K.app + ' ID’ni yaz.'); }
-      label = pk.name + ' için ' + pk.cost + ' kristal'; run = function () { return K.buyPack(+id, cam); };
+      label = pk.name + ' için ' + pk.cost + ' kristal'; run = function () { return K.buyPack(+id, cam, 'pack_' + idemKey()); };
       show = function (d) { setTimeout(function () { K.openMail(d.req); }, 50); return '<div class="result ok">' + IC.check + '</div><h1>Talebin alındı</h1><div class="card"><p>' + esc(pk.name) + ' · Talep no ' + esc(d.req.no) + '. Mail taslağı açıldı; mail açılmadıysa aşağıdaki düğmeleri kullan. Kod, doğrulamadan sonra mail ile gönderilir.</p></div>' + pending(d.req) + '<a class="btn" href="#history">Taleplerime git</a>'; }; }
     UI.confirm({ title: 'Satın alma onayı', body: label + ' harcanacak. Onay vermeden kristalin düşülmez.', ok: 'Kristal ile al' }).then(function (yes) {
       if (!yes) return;
@@ -118,14 +118,16 @@
 
   /* ===== Hesap sayfası ===== */
   function acct() {
-    var S = K.S(), h = '<a href="#home" class="back">' + IC.chevL + 'Genel bakış</a><h1>Kristal hesabım</h1><div class="card"><div class="row"><div><div class="mut">Kristal bakiyen</div><div class="big">' + kc(S.bal) + '</div></div><div style="text-align:right"><div class="mut">Site ID’n</div><div class="big">' + esc(S.id) + '</div><button class="btn sm" data-act="copy" data-v="' + esc(S.id) + '">Kopyala</button></div></div>' +
-      '<p class="mut">' + (K.offline() ? 'Sunucuya bağlanılamadı, son bilinen bakiye gösteriliyor. ' : '') + (S.last && S.last === K.today() ? 'Bugünkü giriş ödülün alındı. ' : '') + 'Toplam giriş günü: ' + esc(S.days) + '. Günlük ödül, Mağaza’yı ya da hava uygulamasını günde bir kez açınca verilir (iki yerde aynı hesap).</p></div>';
-    if (K.oldCreds()) h += '<div class="card"><button class="btn" data-act="restoreold">Önceki hesabımı geri yükle</button><p class="mut">Bu cihazda daha önce başka bir hesap kullanılmıştı; geri yüklersen onun bakiyesi geri gelir.</p></div>';
-    h += '<h2>FOREVYE ID ve banka kristalleri</h2><div class="card">' + (K.idLogged()
-      ? '<p class="mut">Kristal hesabın FOREVYE ID kimliğine bağlı. Başka cihazda Nexus Pass açtığında aynı ID ile giriş yapman yeterli.</p><button class="btn" data-act="bank-state">Banka kristal bakiyesini getir</button><div id="bankStatus" class="mut" aria-live="polite"></div><label class="lbl" for="bankTransferAmount">Bankaya aktarılacak kristal</label><input class="inp" id="bankTransferAmount" inputmode="numeric" pattern="[0-9]*" min="1" step="1" placeholder="Tam sayı kristal"><button class="btn primary" data-act="bank-transfer">Bankaya aktar</button><p class="mut">Aktarım Mikro-Klima kristal cüzdanından FOREVYE NEXUS banka kristal cüzdanına yapılır. Tekrar denemelerde çift bakiye oluşmaz. İlk aktarım için bankada da aynı doğrulanmış FOREVYE ID ile hesap açılmış olmalı.</p><a class="btn sm" href="' + esc((window.NEXUS_PASS_CONFIG || {}).NEXUS_URL || 'https://forevye-nexus.forevyenexus.workers.dev/') + '" target="_blank" rel="noopener">FOREVYE Banka hesabını aç ' + IC.ext + '</a>'
-      : '<p class="mut">Kristal bakiyenin tüm cihazlarda aynı ID altında tanınması ve bankaya aktarılabilmesi için FOREVYE ID hesabını bağla.</p><button class="btn primary" data-act="id-login">FOREVYE ID ile bağlan</button>') + '</div>';
-    h += '<h2>Hesap yedeği</h2><div class="card"><p class="mut">Başka cihazda ya da tarayıcıda aynı hesabı açmak için yedeği kopyala, orada aşağıya yapıştır. Hava uygulamasının ve Mağaza’nın yedek metni de çalışır. Yedek metni hesabı açar, kimseyle paylaşma.</p><button class="btn" data-act="backcopy">Yedeği kopyala</button>' +
-      '<label class="lbl" for="backIn">Yedekten yükle</label><textarea class="inp" id="backIn" rows="3" placeholder="Yedek metnini buraya yapıştır" autocomplete="off" spellcheck="false"></textarea><button class="btn" data-act="backload">Hesabı yükle</button></div>';
+    var S = K.S(), bankUrl = (window.NEXUS_PASS_CONFIG || {}).NEXUS_URL || 'https://forevye-nexus.forevyenexus.workers.dev/';
+    var h = '<a href="#home" class="back">' + IC.chevL + 'Genel bakış</a><h1>Nexus Bank kristal hesabım</h1>';
+    if (K.idLogged()) {
+      h += '<div class="card"><div class="mut">Nexus Bank canlı kristal bakiyesi</div><div class="big">' + kc(S.bal) + '</div>' +
+        '<p class="mut">Nexus Pass ayrı bir kristal cüzdanı kullanmaz. Bütün KRS satın alımları bu FOREVYE ID hesabına bağlı Nexus Bank bakiyesinden düşülür. Eski yerel bakiyede kalan kristal varsa ilk senkronizasyonda tek seferlik Banka’ya taşınır.</p>' +
+        (K.offline() ? '<p class="err">Banka sunucusuna ulaşılamıyor. Son bilinen bakiye gösterilebilir ancak satın alma yapılamaz.</p>' : '<p class="mut">Banka bağlantısı aktif.</p>') +
+        '<a class="btn primary" href="' + esc(bankUrl) + '" target="_blank" rel="noopener">Nexus Bank hesabını aç ' + IC.ext + '</a></div>';
+    } else {
+      h += '<div class="card"><p class="mut">Kristal bakiyesi yalnızca Nexus Bank’dan okunur. Satın alma ve bakiye görüntüleme için FOREVYE ID ile giriş yap.</p><button class="btn primary" data-act="id-login">FOREVYE ID ile giriş yap</button></div>';
+    }
     if (admOpen) h += adminHtml();
     return h;
   }
@@ -166,33 +168,9 @@
     else if (a === 'gmail') { if ((r = K.pendingReq())) K.openGmail(r); }
     else if (a === 'mailcopy') { if ((r = K.pendingReq())) K.mailCopy(r); }
     else if (a === 'maildone') K.mailDone().then(function () { window.dispatchEvent(new Event('kr:refresh')); }, function (e) { K.toast(e.message); });
-    else if (a === 'backcopy') K.backupCopy();
-    else if (a === 'backload') K.backupLoad($('#backIn').value).then(function (ok) { if (ok) { $('#backIn').value = ''; window.dispatchEvent(new Event('kr:refresh')); } });
-    else if (a === 'restoreold') K.restoreOld();
     else if (a === 'id-login') K.idLogin().catch(function (e) { K.toast(e.message); });
     else if (a === 'bank-state') {
-      var bs = $('#bankStatus'); if (bs) bs.textContent = 'Banka bakiyesi sorgulanıyor…';
-      K.bankState().then(function (d) { if (bs) bs.textContent = 'FOREVYE Banka bakiyesi: ' + Number(d.bank.crystals || 0).toLocaleString('tr-TR', { maximumFractionDigits: 4 }) + ' kristal'; }, function (e) { if (bs) bs.textContent = e.message; });
-    }
-    else if (a === 'bank-transfer') {
-      var amountEl = $('#bankTransferAmount'), amount = amountEl ? String(amountEl.value || '').trim() : '';
-      if (!/^\d{1,7}$/.test(amount) || Number(amount) < 1) return K.toast('Aktarılacak miktarı tam sayı olarak yaz.');
-      var key = 'npass_bank_transfer_' + amount, idem = ''; try { idem = localStorage.getItem(key) || ''; if (!idem) { idem = idemKey(); localStorage.setItem(key, idem); } } catch (_) { idem = idemKey(); }
-      b.disabled = true; b.textContent = 'Aktarım işleniyor…';
-      K.bankTransfer(Number(amount), idem).then(function (d) {
-        try { localStorage.removeItem(key); } catch (_) {}
-        b.disabled = false; b.textContent = 'Bankaya aktar';
-        window.dispatchEvent(new Event('kr:refresh'));
-        var status = $('#bankStatus'); if (status) status.textContent = amount + ' kristal bankaya aktarıldı. Banka bakiyesi: ' + Number(d.bank && d.bank.crystals || 0).toLocaleString('tr-TR', { maximumFractionDigits: 4 });
-      }, function (e) {
-        b.disabled = false; b.textContent = 'Bankaya aktar';
-        // Kesin ret/geri ödeme alındıysa aynı idempotency anahtarı kilitli kalmasın.
-        // 503/ağ hatasında anahtar korunur; aynı ref ile güvenli biçimde tekrar denenir.
-        if (e.status && e.status >= 400 && e.status < 500 && !(e.data && e.data.pending)) {
-          try { localStorage.removeItem(key); } catch (_) {}
-        }
-        var status = $('#bankStatus'); if (status) status.textContent = e.message + (e.data && e.data.pending ? ' Aynı tutarla tekrar denersen bekleyen aktarım tamamlanır.' : (e.status === 409 ? ' Banka hesabını aynı FOREVYE ID ile oluşturup/bağladıktan sonra yeni aktarım başlatabilirsin.' : ''));
-      });
+      K.sync().then(function () { window.dispatchEvent(new Event('kr:refresh')); }, function (e) { K.toast(e.message); });
     }
     else if (a === 'share-code') {
       var shareBtn = b; shareBtn.disabled = true; shareBtn.textContent = 'Kod hazırlanıyor…';

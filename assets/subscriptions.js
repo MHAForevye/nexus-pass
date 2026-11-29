@@ -83,11 +83,9 @@
     $('#krs-sub-owned').innerHTML = owned.length ? owned.map(function (x) {
       var expiry = x.expires_at ? new Date(x.expires_at * 1000).toLocaleString('tr-TR') : '—';
       return '<div class="card"><b>' + esc(x.name) + '</b><div class="' + (x.status === 'payment_failed' ? 'err' : 'mut') + '">' +
-        (x.status === 'payment_failed' ? 'Otomatik yenileme başarısız: bakiye yetersiz. Kristal yükleyip yeniden deneyebilirsin.' : 'Bitiş: ' + expiry) +
-        ' · ' + (x.purchased_periods || 1) + ' dönem · ' + (x.autoRenew ? 'Otomatik yenileme açık' : 'Otomatik yenileme kapalı') + '</div>' +
-        '<div class="sf-chips"><button class="btn sm" data-share="' + esc(x.product_id) + '" type="button">Paylaşım kodunu al</button>' +
-        '<button class="btn sm" data-renew="' + esc(x.product_id) + '" data-enabled="' + (x.autoRenew ? '0' : '1') + '" type="button">' +
-        (x.autoRenew ? 'Otomatik yenilemeyi kapat' : (x.status === 'payment_failed' ? 'Yenilemeyi tekrar aç' : 'Otomatik yenilemeyi aç')) + '</button></div>' +
+        (x.status === 'payment_failed' ? 'Ödeme tamamlanmadı. Nexus Bank bakiyeni kontrol edip süreyi elle uzatabilirsin.' : 'Bitiş: ' + expiry) +
+        ' · ' + (x.purchased_periods || 1) + ' dönem · elle yenileme' + '</div>' +
+        '<div class="sf-chips"><button class="btn sm" data-share="' + esc(x.product_id) + '" type="button">Paylaşım kodunu al</button></div>' +
         '<p class="mut" data-share-output="' + esc(x.product_id) + '" aria-live="polite"></p></div>';
     }).join('') : '<div class="empty">Henüz aktif üyeliğin yok.</div>';
 

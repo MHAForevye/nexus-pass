@@ -79,7 +79,8 @@ test('Kristal UI uses the custom faceted gem asset instead of a generic diamond 
   const ui = read('assets/kr-ui.js');
   assert.match(icon, /linearGradient/);
   assert.match(icon, /<path/);
-  assert.match(app, /assets\/crystal\.svg/);
+  assert.doesNotMatch(app, /assets\/crystal\.svg/);
+  assert.match(app, /card\(IC\.shield,'Nexus Bank kristali'/);
   assert.match(ui, /assets\/crystal\.svg/);
   assert.doesNotMatch(ui, /◆/);
 });
@@ -98,7 +99,7 @@ test('Kristal amounts render the gem image in shopping and account views', () =>
   vm.runInNewContext(read('assets/kr-ui.js'), { document, window, IC, console, Promise, setTimeout, clearTimeout });
   const shop = window.KRUI.shop();
   const account = window.KRUI.homeCard();
-  assert.match(shop, /<img src="assets\/crystal\.svg" alt="">/);
+  assert.match(shop, /<img src="assets\/crystal\.svg" alt="Nexus Bank kristali">/);
   assert.doesNotMatch(shop, /&lt;img/);
-  assert.match(account, /<img src="assets\/crystal\.svg" alt="">/);
+  assert.match(account, /<img src="assets\/crystal\.svg" alt="Nexus Bank kristali">/);
 });
