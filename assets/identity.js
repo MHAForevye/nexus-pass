@@ -24,6 +24,7 @@
     refreshToken = String(rt || '');
     try { if (refreshToken) localStorage.setItem(KEY, refreshToken); else localStorage.removeItem(KEY); } catch (_) {}
   }
+  function sharedId() { return window.FOREVYE_ID || null; }
   function errorFor(data, status) {
     var msg = data && (data.err || data.message || data.error && data.error.message) || 'FOREVYE ID bağlantısı kurulamadı.';
     var e = new Error(msg); e.status = status; e.data = data || {}; return e;
@@ -37,6 +38,14 @@
     return data;
   }
   async function refresh() {
+    var shared = sharedId();
+    if (shared) {
+      await shared.ready;
+      var refreshed = await shared.refresh();
+      accessToken = refreshed || await shared.getAccessToken(false) || '';
+      if (!accessToken) throw new Error('FOREVYE ID oturumu bulunamadı.');
+      return true;
+    }
     if (!refreshToken) throw new Error('FOREVYE ID oturumu bulunamadı.');
     var d = await rawPost('/identity/app/refresh', { refreshToken: refreshToken });
     accessToken = d.accessToken || '';
@@ -64,6 +73,13 @@
     return true;
   }
   async function init() {
+    var shared = sharedId();
+    if (shared) {
+      await shared.ready;
+      accessToken = shared.isAuthenticated() ? (await shared.getAccessToken(false) || '') : '';
+      walletLinked = null;
+      return !!accessToken;
+    }
     if (!API) return false;
     var hadCallback = false;
     try { hadCallback = await callback(); }
@@ -76,6 +92,22 @@
     return false;
   }
   async function api(path, body, retry) {
+    var shared = sharedId();
+    if (shared) {
+      await shared.ready;
+      var bearer = await shared.getAccessToken(false);
+      if (!bearer) throw new Error('Önce FOREVYE ID ile giriş yap.');
+      try { return await rawPost(path, body, bearer); }
+      catch (e) {
+        if (e.status === 401 && retry !== false) {
+          await shared.refresh();
+          var nextBearer = await shared.getAccessToken(false);
+          if (!nextBearer) throw new Error('FOREVYE ID oturumu yenilenemedi.');
+          return rawPost(path, body, nextBearer);
+        }
+        throw e;
+      }
+    }
     if (!accessToken && refreshToken) await refresh();
     if (!accessToken) throw new Error('Önce FOREVYE ID ile giriş yap.');
     try { return await rawPost(path, body, accessToken); }
@@ -88,6 +120,8 @@
     }
   }
   async function login() {
+    var shared = sharedId();
+    if (shared) { await shared.ready; return shared.connect(); }
     if (!API) throw new Error('FOREVYE ID API adresi tanımlı değil.');
     var verifier = randomToken(48), state = randomToken(24), pkce = await challenge(verifier);
     try { sessionStorage.setItem(PENDING, JSON.stringify({ verifier: verifier, state: state })); }
@@ -96,10 +130,15 @@
     location.href = ID_URL + '#/baglan?' + q.toString();
   }
   async function logout() {
+    var shared = sharedId();
+    if (shared) {
+      try { await shared.disconnect(); } finally { accessToken = ''; remember(''); walletLinked = null; }
+      return;
+    }
     if (refreshToken) { try { await rawPost('/identity/app/revoke', { refreshToken: refreshToken }); } catch (_) {} }
     accessToken = ''; remember(''); walletLinked = null;
   }
-  function loggedIn() { return !!accessToken || !!refreshToken; }
+  function loggedIn() { var shared = sharedId(); return shared ? shared.isAuthenticated() : (!!accessToken || !!refreshToken); }
   async function walletPayload() {
     if (walletLinked === null) {
       var status = await api('/api/npass/link/status', {});

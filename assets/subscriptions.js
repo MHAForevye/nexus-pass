@@ -15,13 +15,29 @@
     return 'sub_' + raw.replace(/[^A-Za-z0-9_-]/g, '');
   }
   function idReady() { return !!(window.NPID && NPID.isAuthenticated()); }
+  var entrySlot = null, entryCard = null;
+  function updateEntry() {
+    if (!entryCard) return;
+    var connected = idReady();
+    var stateText = connected ? 'F-ID hesabın bağlı. Üyeliklerin bu hesaba tanımlanır.' : 'Üyelikleri görüntülemek için önce aynı F-ID hesabını bağla.';
+    entryCard.querySelector('.npass-entry-state').textContent = stateText;
+    entryCard.querySelector('.npass-entry-status').textContent = connected ? 'Hesap bağlı' : 'Giriş gerekli';
+    entryCard.querySelector('.npass-entry-status').classList.toggle('is-on', connected);
+  }
   function ensure() {
-    if ($('#krs-sub-btn')) return;
-    var b = document.createElement('button');
-    b.id = 'krs-sub-btn'; b.type = 'button'; b.className = 'sf-fab';
-    b.innerHTML = IC.layers + '<span>Abonelikler</span>';
-    b.onclick = open; b.addEventListener('keydown', function (e) { e.stopPropagation(); });
-    document.body.appendChild(b);
+    if (modal) return true;
+    var ID = window.FOREVYE_ID;
+    entrySlot = ID && ID.getPassSlot ? ID.getPassSlot() : null;
+    if (!entrySlot) return false;
+    entrySlot.innerHTML = '<style>' +
+      '.npass-entry{padding:11px;border:1px solid rgba(255,255,255,.14);border-radius:12px;background:rgba(255,255,255,.045);color:#f4f5f7;font:12px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}' +
+      '.npass-entry-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.npass-entry-head b{font-size:12px}' +
+      '.npass-entry-state{margin:6px 0;color:#aeb7c5;font-size:11px}.npass-entry-status{font-size:10px;color:#f1c65f}.npass-entry-status.is-on{color:#53d99a}' +
+      '.npass-entry button{width:100%;min-height:34px;padding:8px 10px;border:0;border-radius:9px;background:#d9bb83;color:#1c1a16;font:inherit;font-weight:800;cursor:pointer}' +
+      '</style><div class="npass-entry"><div class="npass-entry-head"><b>Nexus Pass üyelikleri</b><span class="npass-entry-status">Kontrol ediliyor</span></div><p class="npass-entry-state"></p><button id="npass-open-memberships" type="button">Üyelikleri yönet</button></div>';
+    entryCard = entrySlot.querySelector('.npass-entry');
+    entryCard.querySelector('#npass-open-memberships').onclick = open;
+    updateEntry();
 
     modal = document.createElement('div');
     modal.id = 'krs-sub-modal'; modal.className = 'overlay sf-overlay'; modal.hidden = true;
@@ -35,6 +51,8 @@
     $('#krs-sub-close').onclick = function () { modal.hidden = true; };
     modal.addEventListener('click', function (e) { if (e.target === modal) modal.hidden = true; });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !modal.hidden) modal.hidden = true; });
+    window.addEventListener('forevye-id:change', updateEntry);
+    return true;
   }
   function loginView(message) {
     $('#krs-sub-balance').textContent = '';
@@ -47,7 +65,8 @@
     };
   }
   async function open() {
-    ensure(); modal.hidden = false;
+    if (!ensure()) return;
+    modal.hidden = false;
     $('#krs-sub-list').innerHTML = '<div class="skel"></div>';
     $('#krs-sub-owned').innerHTML = '';
     if (!idReady()) { loginView(); return; }
@@ -127,6 +146,7 @@
     });
   }
   function init() { ensure(); }
+  window.addEventListener('forevye-id:panel-open', init);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 })();
