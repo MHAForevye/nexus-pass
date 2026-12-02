@@ -19,7 +19,7 @@
   function updateEntry() {
     if (!entryCard) return;
     var connected = idReady();
-    var stateText = connected ? 'F-ID hesabın bağlı. Üyeliklerin bu hesaba tanımlanır.' : 'Üyelikleri görüntülemek için önce aynı F-ID hesabını bağla.';
+    var stateText = connected ? 'FiD hesabın bağlı. Üyeliklerin bu hesaba tanımlanır.' : 'Üyelikleri görüntülemek için önce aynı FiD hesabını bağla.';
     entryCard.querySelector('.npass-entry-state').textContent = stateText;
     entryCard.querySelector('.npass-entry-status').textContent = connected ? 'Hesap bağlı' : 'Giriş gerekli';
     entryCard.querySelector('.npass-entry-status').classList.toggle('is-on', connected);
