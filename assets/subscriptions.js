@@ -104,8 +104,10 @@
       return '<div class="card"><b>' + esc(x.name) + '</b><div class="' + (x.status === 'payment_failed' ? 'err' : 'mut') + '">' +
         (x.status === 'payment_failed' ? 'Ödeme tamamlanmadı. Nexus Bank bakiyeni kontrol edip süreyi elle uzatabilirsin.' : 'Bitiş: ' + expiry) +
         ' · ' + (x.purchased_periods || 1) + ' dönem · elle yenileme' + '</div>' +
-        '<div class="sf-chips"><button class="btn sm" data-share="' + esc(x.product_id) + '" type="button">Paylaşım kodunu al</button></div>' +
-        '<p class="mut" data-share-output="' + esc(x.product_id) + '" aria-live="polite"></p></div>';
+        ((x.app === 'mantarpano' || x.app === 'zamanlayici')
+          ? '<div class="sf-chips"><button class="btn sm" data-share="' + esc(x.product_id) + '" type="button">Paylaşım kodunu al</button></div>' +
+            '<p class="mut" data-share-output="' + esc(x.product_id) + '" aria-live="polite"></p>'
+          : '<p class="mut">Bu üyelik FOREVYE ID hesabına doğrudan tanımlıdır; ayrıca paylaşım kodu gerekmez.</p>') + '</div>';
     }).join('') : '<div class="empty">Henüz aktif üyeliğin yok.</div>';
 
     modal.querySelectorAll('[data-plus]').forEach(function (b) { b.onclick = function () { qty[b.dataset.plus] = Math.min(99, (qty[b.dataset.plus] || 1) + 1); render(); }; });
